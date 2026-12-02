@@ -6,12 +6,10 @@ set -e
 echo "uname -a= $(uname -a)"
 echo "uname -m= $(uname -m)"
 
-bash -x  ${cur}/build_rustscan.sh
-
 # 以时间戳作为版本号
 # 格式为 20201007163924
 version=`date +"%Y%m%d%H%M%S"`
-group_name="fooofei/netshoot"
+group_name="public-serverless/alpine-tools"
 version_name="aarch64-${version}"
 image_name="${group_name}:${version_name}"
 

@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
 set -euox pipefail
 
+ARCH=$(uname -m)
+case "$ARCH" in
+  x86_64) ARCH=amd64 ;;
+  aarch64) ARCH=arm64 ;;
+  *)
+    echo "unsupported architecture: $ARCH" >&2
+    exit 1
+    ;;
+esac
+
 get_latest_release() {
   curl --silent "https://api.github.com/repos/$1/releases/latest" | # Get latest release from GitHub api
     grep '"tag_name":' |                                            # Get tag line
     sed -E 's/.*"([^"]+)".*/\1/'                                    # Pluck JSON value
 }
-
-
-ARCH=$(uname -m)
-case $ARCH in
-    x86_64)
-        ARCH=amd64
-        ;;
-    aarch64)
-        ARCH=arm64
-        ;;
-esac
 
 get_file() {
   echo "get file \"$2\" from $1"
@@ -34,19 +33,14 @@ get_ctop() {
   get_file "$LINK" /tmp/ctop && chmod +x /tmp/ctop
 }
 
-# Cloud native networking and network security
 get_calicoctl() {
   VERSION=$(get_latest_release projectcalico/calico) # calicoctl is old, new is calico
   LINK="https://github.com/projectcalico/calico/releases/download/${VERSION}/calicoctl-linux-${ARCH}"
   get_file "$LINK"  /tmp/calicoctl && chmod +x /tmp/calicoctl
 }
 
-# A terminal UI for tshark, inspired by Wireshark
 get_termshark() {
   case "$ARCH" in
-    "arm"*)
-      echo "echo termshark does not yet support arm" > /tmp/termshark && chmod +x /tmp/termshark
-      ;;
     *)
       VERSION=$(get_latest_release gcla/termshark | sed -e 's/^v//')
       if [ "$ARCH" == "amd64" ]; then
@@ -72,9 +66,10 @@ get_grpcurl() {
   VERSION=$(get_latest_release fullstorydev/grpcurl | sed -e 's/^v//')
   LINK="https://github.com/fullstorydev/grpcurl/releases/download/v${VERSION}/grpcurl_${VERSION}_linux_${TERM_ARCH}.tar.gz"
   get_file "$LINK" /tmp/grpcurl.tar.gz  && \
-  tar -zxvf /tmp/grpcurl.tar.gz && \
+  tar --no-same-owner -zxvf /tmp/grpcurl.tar.gz && \
   mv "grpcurl" /tmp/grpcurl && \
   chmod +x /tmp/grpcurl
+  chown root:root /tmp/grpcurl
 }
 
 get_fortio() {
@@ -100,20 +95,6 @@ get_miniserve() {
     fi
     LINK="https://github.com/svenstaro/miniserve/releases/download/${VERSION}/miniserve-${VERSION}-${MINISERVE_ARCH}"
     get_file "${LINK}" /tmp/miniserve && chmod +x /tmp/miniserve
-}
-
-get_micro() {
-    VERSION=$(get_latest_release zyedidia/micro | sed -e 's/^v//')
-    if [ "$ARCH" == "amd64" ]; then
-      MICRO_ARCH="linux64-static"
-    else
-      MICRO_ARCH="linux-$ARCH"
-    fi
-    LINK="https://github.com/zyedidia/micro/releases/download/v${VERSION}/micro-${VERSION}-${MICRO_ARCH}.tar.gz"
-    get_file "${LINK}" /tmp/micro.tar.gz && \
-    tar -zxvf /tmp/micro.tar.gz && \
-    mv "micro-${VERSION}/micro" /tmp/micro && \
-    chmod +x /tmp/micro
 }
 
 get_dust() {
@@ -207,13 +188,13 @@ get_gost() {
   # https://github.com/ginuerzh/gost/releases/download/v2.11.1/gost-linux-armv8-2.11.1.gz
   case "${ARCH}" in
     arm64)
-      FILE_NAME="gost-linux-armv8-${VERSION}"
+      FILE_NAME="gost_${VERSION}_linux_arm64.tar.gz"
       ;;
     amd64)
-      FILE_NAME="gost-linux-amd64-${VERSION}"
+      FILE_NAME="gost_${VERSION}_linux_amd64.tar.gz"
       ;;
   esac
-  LINK="https://github.com/ginuerzh/gost/releases/download/v${VERSION}/${FILE_NAME}.gz"
+  LINK="https://github.com/ginuerzh/gost/releases/download/v${VERSION}/${FILE_NAME}"
   get_file "${LINK}" /tmp/gostfiles.tar.gz && \
   gunzip -c /tmp/gostfiles.tar.gz > /tmp/gost && \
   chmod +x /tmp/gost
@@ -308,13 +289,38 @@ get_sx() {
   chmod +x /tmp/sx
 }
 
+get_mitmproxy() {
+  VERSION=$(get_latest_release mitmproxy/mitmproxy | sed -e 's/^v//') # e.g. 12.1.1
+  case "${ARCH}" in
+    arm64)
+      FILE_NAME="mitmproxy-${VERSION}-linux-aarch64.tar.gz"
+      ;;
+    amd64)
+      FILE_NAME="mitmproxy-${VERSION}-linux-x86_64.tar.gz"
+      ;;
+  esac
+  LINK="https://downloads.mitmproxy.org/${VERSION}/${FILE_NAME}"
+  get_file "${LINK}" /tmp/mitm_binary.tar.gz && \
+  mkdir -p /tmp/mitm_binary2 && tar -xf /tmp/mitm_binary.tar.gz -C /tmp/mitm_binary2 && \
+  mv /tmp/mitm_binary2/mitmweb /tmp/mitmweb && chmod +x /tmp/mitmweb && \
+  mv /tmp/mitm_binary2/mitmdump /tmp/mitmdump && chmod +x /tmp/mitmdump && \
+  mv /tmp/mitm_binary2/mitmproxy /tmp/mitmproxy && chmod +x /tmp/mitmproxy
+}
+
+get_jpillora_chisel() {
+  VERSION=$(get_latest_release jpillora/chisel | sed -e 's/^v//') # e.g. 12.1.1
+  LINK="https://github.com/jpillora/chisel/releases/download/v${VERSION}/chisel_${VERSION}_linux_${ARCH}.gz"
+  get_file "${LINK}" /tmp/jpillora_chisel.gz && \
+  mkdir -p /tmp/jpillora_chisel && gzip -dc /tmp/jpillora_chisel.gz > /tmp/jpillora_chisel/chisel && \
+  mv /tmp/jpillora_chisel/chisel /tmp/chisel && chmod +x /tmp/chisel
+}
+
 get_ctop
 get_calicoctl
 get_termshark
 get_grpcurl
 get_fortio
 get_miniserve
-get_micro
 get_dust
 get_etcdctl
 get_helm
@@ -327,3 +333,5 @@ get_file_server_dufs
 get_curl_xh
 get_small_step
 get_sx
+get_mitmproxy
+get_jpillora_chisel
