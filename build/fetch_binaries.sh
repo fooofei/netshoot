@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
 set -euox pipefail
 
+ARCH=$(uname -m)
+case "$ARCH" in
+  x86_64) ARCH=amd64 ;;
+  aarch64) ARCH=arm64 ;;
+  *)
+    echo "unsupported architecture: $ARCH" >&2
+    exit 1
+    ;;
+esac
+
 get_latest_release() {
   curl --silent "https://api.github.com/repos/$1/releases/latest" | # Get latest release from GitHub api
     grep '"tag_name":' |                                            # Get tag line
     sed -E 's/.*"([^"]+)".*/\1/'                                    # Pluck JSON value
 }
-
-
-ARCH=$(uname -m)
-case $ARCH in
-    x86_64)
-        ARCH=amd64
-        ;;
-    aarch64)
-        ARCH=arm64
-        ;;
-esac
 
 get_file() {
   echo "get file \"$2\" from $1"
@@ -96,20 +95,6 @@ get_miniserve() {
     fi
     LINK="https://github.com/svenstaro/miniserve/releases/download/${VERSION}/miniserve-${VERSION}-${MINISERVE_ARCH}"
     get_file "${LINK}" /tmp/miniserve && chmod +x /tmp/miniserve
-}
-
-get_micro() {
-    VERSION=$(get_latest_release zyedidia/micro | sed -e 's/^v//')
-    if [ "$ARCH" == "amd64" ]; then
-      MICRO_ARCH="linux64-static"
-    else
-      MICRO_ARCH="linux-$ARCH"
-    fi
-    LINK="https://github.com/zyedidia/micro/releases/download/v${VERSION}/micro-${VERSION}-${MICRO_ARCH}.tar.gz"
-    get_file "${LINK}" /tmp/micro.tar.gz && \
-    tar -zxvf /tmp/micro.tar.gz && \
-    mv "micro-${VERSION}/micro" /tmp/micro && \
-    chmod +x /tmp/micro
 }
 
 get_dust() {
@@ -322,13 +307,20 @@ get_mitmproxy() {
   mv /tmp/mitm_binary2/mitmproxy /tmp/mitmproxy && chmod +x /tmp/mitmproxy
 }
 
+get_jpillora_chisel() {
+  VERSION=$(get_latest_release jpillora/chisel | sed -e 's/^v//') # e.g. 12.1.1
+  LINK="https://github.com/jpillora/chisel/releases/download/v${VERSION}/chisel_${VERSION}_linux_${ARCH}.gz"
+  get_file "${LINK}" /tmp/jpillora_chisel.gz && \
+  mkdir -p /tmp/jpillora_chisel && gzip -dc /tmp/jpillora_chisel.gz > /tmp/jpillora_chisel/chisel && \
+  mv /tmp/jpillora_chisel/chisel /tmp/chisel && chmod +x /tmp/chisel
+}
+
 get_ctop
 get_calicoctl
 get_termshark
 get_grpcurl
 get_fortio
 get_miniserve
-get_micro
 get_dust
 get_etcdctl
 get_helm
@@ -342,3 +334,4 @@ get_curl_xh
 get_small_step
 get_sx
 get_mitmproxy
+get_jpillora_chisel
